@@ -1,0 +1,8 @@
+{
+  "identifier": "default",
+  "description": "Minimal capability for Smallm main window (no direct FS or shell access from WebView)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

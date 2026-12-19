@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smallm</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <div class="avatar-dot" aria-hidden="true">S</div>
+        <div class="brand-meta">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Smallm</h1>
+            <span id="mode-badge" class="mode-badge mode-dummy">dummy</span>
+          </div>
+          <p id="status-line" class="status-line">オフライン動作・直近12発言まで記憶</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="reset-btn" class="icon-btn" type="button" title="会話をリセット">
+          リセット
+        </button>
+        <button id="settings-toggle-btn" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-panel">
+          設定
+        </button>
+      </div>
+    </header>
+
+    <!-- 折りたたみ式ミニ設定パネル（Phase 1 最小構成） -->
+    <section id="settings-panel" class="settings-panel" hidden>
+      <div class="settings-inner">
+        <div class="setting-row">
+          <span class="setting-label">推論モード</span>
+          <div class="mode-switch" role="radiogroup" aria-label="推論モード">
+            <label class="mode-option">
+              <input type="radio" name="inference-mode" value="dummy" checked />
+              <span>dummy（テンポ確認）</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="inference-mode" value="local" />
+              <span>local（GGUFモデル）</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="local-settings-fields" class="local-fields" hidden>
+          <div class="setting-row">
+            <label class="setting-label" for="model-path-input">GGUF モデルパス（必須）</label>
+            <div class="path-input-group">
+              <input
+                id="model-path-input"
+                type="text"
+                placeholder="ローカルの .gguf ファイルを選択または入力"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="pick-model-btn" class="secondary-btn" type="button">選択…</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label class="setting-label" for="server-path-input">llama-server パス（空欄なら自動検出）</label>
+            <div class="path-input-group">
+              <input
+                id="server-path-input"
+                type="text"
+                placeholder="PATH / Homebrew / data_dir/bin から自動探索"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="pick-server-btn" class="secondary-btn" type="button">選択…</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <div class="data-dir-info">
+            <span id="server-status-text">推論プロセス: 停止中</span>
+            <span id="data-dir-text" class="muted-path"></span>
+          </div>
+          <div class="settings-buttons">
+            <button id="settings-close-btn" class="secondary-btn" type="button">閉じる</button>
+            <button id="settings-save-btn" class="primary-btn" type="button">保存</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- エラー・お知らせバナー -->
+    <div id="notice-banner" class="notice-banner" role="alert" hidden>
+      <span id="notice-text"></span>
+      <button id="notice-close-btn" class="notice-close" type="button" aria-label="閉じる">×</button>
+    </div>
+
+    <!-- チャットログ領域 -->
+    <main id="chat-scroll" class="chat-scroll" aria-live="polite">
+      <div id="empty-state" class="empty-state">
+        <p class="empty-title">気軽にひとこと投げてみて</p>
+        <p class="empty-sub">1.5秒以内の連投はまとめて受け取って、短めの吹き出しで返します。</p>
+      </div>
+      <div id="chat-list" class="chat-list"></div>
+
+      <!-- 「入力中…」インジケータ -->
+      <div id="typing-row" class="message-group assistant typing-group" hidden>
+        <div class="mini-avatar" aria-hidden="true">S</div>
+        <div class="bubble-stack">
+          <div class="bubble assistant typing-bubble">
+            <span class="typing-label">入力中</span>
+            <span class="typing-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 入力エリア -->
+    <footer class="composer-area">
+      <div id="debounce-hint" class="debounce-hint" aria-live="off"></div>
+      <form id="chat-form" class="composer-form">
+        <textarea
+          id="message-input"
+          rows="1"
+          placeholder="メッセージを入力（Enter送信 / Shift+Enter改行）"
+          autocomplete="off"
+        ></textarea>
+        <button id="send-btn" class="send-btn" type="submit" aria-label="送信">
+          送信
+        </button>
+      </form>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

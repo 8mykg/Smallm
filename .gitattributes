@@ -1,0 +1,38 @@
+# ==============================================================================
+# Smallm .gitattributes
+# macOS / Windows 間の改行コード崩れとバイナリ破損を防ぐ
+# ==============================================================================
+
+# テキストファイルは既定で LF に統一
+* text=auto eol=lf
+
+# ソースコード・設定・ドキュメントを明示的に LF 固定
+*.rs text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Windows 専用スクリプトのみ CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# バイナリファイルは改行変換を行わない
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.gguf binary
+*.bin binary
