@@ -1,4 +1,6 @@
-use crate::config::{normalize_optional_path, AppConfig, InferenceMode, StoragePaths};
+use crate::config::{
+    normalize_optional_path, AppConfig, BubbleSize, InferenceMode, StoragePaths, ThemeMode,
+};
 use crate::conversation::{ChatMessage, ConversationStore};
 use crate::inference::{InferenceManager, InferenceRequest};
 use crate::prompt::build_chat_messages;
@@ -43,6 +45,14 @@ pub struct UpdateSettingsPayload {
     pub mode: InferenceMode,
     pub model_path: Option<String>,
     pub server_binary_path: Option<String>,
+    pub theme: Option<ThemeMode>,
+    pub bubble_size: Option<BubbleSize>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateUiPreferencesPayload {
+    pub theme: ThemeMode,
+    pub bubble_size: BubbleSize,
 }
 
 #[tauri::command]
@@ -188,23 +198,46 @@ pub fn update_settings(
         let new_model = normalize_optional_path(payload.model_path);
         let new_binary = normalize_optional_path(payload.server_binary_path);
 
-        let changed = cfg.mode != payload.mode
+        let inference_changed = cfg.mode != payload.mode
             || cfg.model_path != new_model
             || cfg.server_binary_path != new_binary;
 
         cfg.mode = payload.mode;
         cfg.model_path = new_model;
         cfg.server_binary_path = new_binary;
+        if let Some(theme) = payload.theme {
+            cfg.theme = theme;
+        }
+        if let Some(bubble_size) = payload.bubble_size {
+            cfg.bubble_size = bubble_size;
+        }
         state.storage.save_config(&cfg)?;
 
-        changed || cfg.mode == InferenceMode::Dummy
+        inference_changed || cfg.mode == InferenceMode::Dummy
     };
 
-    // モード切替・モデル変更時は古い llama-server 子プロセスを確実に停止する
+    // 推論モード切替・モデル変更時のみ古い llama-server 子プロセスを停止する（UI設定変更では止めない）
     if should_stop_server {
         state.inference.shutdown_blocking();
     }
 
+    get_app_state(state)
+}
+
+#[tauri::command]
+pub fn update_ui_preferences(
+    payload: UpdateUiPreferencesPayload,
+    state: State<'_, AppState>,
+) -> Result<AppStatePayload, String> {
+    {
+        let mut cfg = state
+            .config
+            .lock()
+            .map_err(|_| "UI設定の更新に失敗しました".to_string())?;
+        cfg.theme = payload.theme;
+        cfg.bubble_size = payload.bubble_size;
+        state.storage.save_config(&cfg)?;
+    }
     get_app_state(state)
 }
 

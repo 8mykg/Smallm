@@ -11,6 +11,26 @@ pub enum InferenceMode {
     Local,
 }
 
+/// UI テーマ設定（OS追従 / ライト / ダーク）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// 吹き出し・トーク列の表示サイズ設定
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BubbleSize {
+    Compact,
+    #[default]
+    Medium,
+    Large,
+}
+
 /// ユーザーデータ領域に保存するアプリ設定
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,6 +40,8 @@ pub struct AppConfig {
     pub server_binary_path: Option<String>,
     pub context_size: u32,
     pub gpu_layers: Option<i32>,
+    pub theme: ThemeMode,
+    pub bubble_size: BubbleSize,
 }
 
 impl Default for AppConfig {
@@ -30,6 +52,8 @@ impl Default for AppConfig {
             server_binary_path: None,
             context_size: 2048,
             gpu_layers: None,
+            theme: ThemeMode::System,
+            bubble_size: BubbleSize::Medium,
         }
     }
 }
@@ -124,5 +148,14 @@ mod tests {
             normalize_optional_path(Some(" \"/tmp/model.gguf\" ".into())),
             Some("/tmp/model.gguf".into())
         );
+    }
+
+    #[test]
+    fn legacy_config_defaults_new_ui_fields() {
+        let legacy_json = r#"{"mode":"local","model_path":"/models/qwen.gguf"}"#;
+        let cfg: AppConfig = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(cfg.mode, InferenceMode::Local);
+        assert_eq!(cfg.theme, ThemeMode::System);
+        assert_eq!(cfg.bubble_size, BubbleSize::Medium);
     }
 }

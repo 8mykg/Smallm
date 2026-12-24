@@ -50,6 +50,7 @@ pub fn run() {
             commands::send_user_turn,
             commands::reset_conversation,
             commands::update_settings,
+            commands::update_ui_preferences,
             commands::pick_local_file,
         ])
         .build(tauri::generate_context!())

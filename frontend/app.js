@@ -8,16 +8,25 @@
   const MAX_BUBBLE_DELAY_MS = 1150;
 
   const invoke = window.__TAURI__?.core?.invoke;
+  const darkMediaQuery = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
 
   // DOM 要素
   const el = {
+    root: document.documentElement,
     modeBadge: document.getElementById("mode-badge"),
     statusLine: document.getElementById("status-line"),
+    themeQuickBtn: document.getElementById("theme-quick-btn"),
+    themeIconSun: document.getElementById("theme-icon-sun"),
+    themeIconMoon: document.getElementById("theme-icon-moon"),
     resetBtn: document.getElementById("reset-btn"),
     settingsToggleBtn: document.getElementById("settings-toggle-btn"),
     settingsPanel: document.getElementById("settings-panel"),
     settingsCloseBtn: document.getElementById("settings-close-btn"),
     settingsSaveBtn: document.getElementById("settings-save-btn"),
+    themeRadios: document.querySelectorAll('input[name="theme-mode"]'),
+    sizeRadios: document.querySelectorAll('input[name="bubble-size"]'),
     modeRadios: document.querySelectorAll('input[name="inference-mode"]'),
     localFields: document.getElementById("local-settings-fields"),
     modelPathInput: document.getElementById("model-path-input"),
@@ -45,6 +54,8 @@
       mode: "dummy",
       model_path: null,
       server_binary_path: null,
+      theme: "system",
+      bubble_size: "medium",
     },
     windowLimit: 12,
     pendingUserBubbles: [],
@@ -56,6 +67,31 @@
 
   function sleep(ms) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  function resolveEffectiveTheme(themeMode) {
+    if (themeMode === "dark" || themeMode === "light") {
+      return themeMode;
+    }
+    return darkMediaQuery && darkMediaQuery.matches ? "dark" : "light";
+  }
+
+  function applyVisualPreferences(themeMode, bubbleSize) {
+    const effectiveTheme = resolveEffectiveTheme(themeMode);
+    el.root.setAttribute("data-theme", effectiveTheme);
+    el.root.setAttribute("data-size", bubbleSize || "medium");
+
+    const isDark = effectiveTheme === "dark";
+    el.themeIconSun.hidden = !isDark;
+    el.themeIconMoon.hidden = isDark;
+    el.themeQuickBtn.title = isDark ? "ライトモードに切替" : "ダークモードに切替";
+
+    for (const radio of el.themeRadios) {
+      radio.checked = radio.value === (themeMode || "system");
+    }
+    for (const radio of el.sizeRadios) {
+      radio.checked = radio.value === (bubbleSize || "medium");
+    }
   }
 
   function showNotice(message) {
@@ -90,14 +126,6 @@
   function createMessageGroup(role) {
     const group = document.createElement("div");
     group.className = `message-group ${role}`;
-
-    if (role === "assistant") {
-      const avatar = document.createElement("div");
-      avatar.className = "mini-avatar";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = "S";
-      group.appendChild(avatar);
-    }
 
     const stack = document.createElement("div");
     stack.className = "bubble-stack";
@@ -136,29 +164,34 @@
   }
 
   function applyAppState(payload) {
-    state.config = payload.config;
+    state.config = {
+      ...state.config,
+      ...payload.config,
+    };
     state.windowLimit = payload.window_limit ?? 12;
 
-    const isLocal = payload.config.mode === "local";
-    el.modeBadge.textContent = payload.config.mode;
+    const isLocal = state.config.mode === "local";
+    el.modeBadge.textContent = state.config.mode;
     el.modeBadge.className = `mode-badge ${isLocal ? "mode-local" : "mode-dummy"}`;
     el.statusLine.textContent = isLocal
       ? `ローカルGGUF推論・直近${state.windowLimit}発言まで記憶`
       : `ダミーモード（テンポ確認用）・直近${state.windowLimit}発言まで記憶`;
 
     for (const radio of el.modeRadios) {
-      radio.checked = radio.value === payload.config.mode;
+      radio.checked = radio.value === state.config.mode;
     }
     el.localFields.hidden = !isLocal;
-    el.modelPathInput.value = payload.config.model_path ?? "";
-    el.serverPathInput.value = payload.config.server_binary_path ?? "";
+    el.modelPathInput.value = state.config.model_path ?? "";
+    el.serverPathInput.value = state.config.server_binary_path ?? "";
     el.serverStatusText.textContent = `推論プロセス: ${payload.server_status}`;
     el.dataDirText.textContent = `データ保存先: ${payload.data_dir}`;
+
+    applyVisualPreferences(state.config.theme, state.config.bubble_size);
   }
 
   function autoResizeTextarea() {
     el.messageInput.style.height = "auto";
-    el.messageInput.style.height = `${Math.min(el.messageInput.scrollHeight, 110)}px`;
+    el.messageInput.style.height = `${Math.min(el.messageInput.scrollHeight, 120)}px`;
   }
 
   // 吹き出し間の自然な時間差を文字数から計算
@@ -230,7 +263,6 @@
           }
 
           if (i > 0) {
-            // 次の吹き出しが出る直前に「入力中…」を見せてLINE風の時間差を作る
             setTypingVisible(true);
             await sleep(calcBubbleDelayMs(bubbles[i]));
             if (turnToken !== state.sessionToken) {
@@ -253,7 +285,6 @@
       }
       state.isProcessingTurn = false;
 
-      // 応答処理中に追加の連投が来ていれば、改めて1.5秒デバウンスで処理する
       if (turnToken === state.sessionToken && state.pendingUserBubbles.length > 0) {
         scheduleDebouncedFlush();
       }
@@ -271,7 +302,6 @@
     autoResizeTextarea();
     hideNotice();
 
-    // 自分の吹き出しは送信と同時に即時描画（連投時は同じグループに積む）
     if (!state.activeUserGroupStack) {
       state.activeUserGroupStack = createMessageGroup("user");
     }
@@ -286,7 +316,6 @@
       return;
     }
 
-    // 進行中のデバウンス・時間差表示を即時キャンセル
     state.sessionToken += 1;
     if (state.debounceTimerId !== null) {
       window.clearTimeout(state.debounceTimerId);
@@ -313,6 +342,28 @@
     el.settingsToggleBtn.setAttribute("aria-expanded", String(nextOpen));
   }
 
+  async function saveUiPreferences(nextTheme, nextSize) {
+    state.config.theme = nextTheme;
+    state.config.bubble_size = nextSize;
+    applyVisualPreferences(nextTheme, nextSize);
+
+    if (!invoke) {
+      return;
+    }
+
+    try {
+      const payload = await invoke("update_ui_preferences", {
+        payload: {
+          theme: nextTheme,
+          bubble_size: nextSize,
+        },
+      });
+      applyAppState(payload);
+    } catch (err) {
+      showNotice(`表示設定の保存に失敗しました: ${err}`);
+    }
+  }
+
   async function handleSaveSettings() {
     if (!invoke) {
       return;
@@ -333,6 +384,8 @@
           mode: selectedMode,
           model_path: el.modelPathInput.value,
           server_binary_path: el.serverPathInput.value,
+          theme: state.config.theme,
+          bubble_size: state.config.bubble_size,
         },
       });
       applyAppState(payload);
@@ -375,6 +428,36 @@
       }
     });
 
+    el.themeQuickBtn.addEventListener("click", () => {
+      const currentEffective = resolveEffectiveTheme(state.config.theme);
+      const nextTheme = currentEffective === "dark" ? "light" : "dark";
+      void saveUiPreferences(nextTheme, state.config.bubble_size);
+    });
+
+    for (const radio of el.themeRadios) {
+      radio.addEventListener("change", () => {
+        if (radio.checked) {
+          void saveUiPreferences(radio.value, state.config.bubble_size);
+        }
+      });
+    }
+
+    for (const radio of el.sizeRadios) {
+      radio.addEventListener("change", () => {
+        if (radio.checked) {
+          void saveUiPreferences(state.config.theme, radio.value);
+        }
+      });
+    }
+
+    if (darkMediaQuery && darkMediaQuery.addEventListener) {
+      darkMediaQuery.addEventListener("change", () => {
+        if (state.config.theme === "system") {
+          applyVisualPreferences(state.config.theme, state.config.bubble_size);
+        }
+      });
+    }
+
     el.resetBtn.addEventListener("click", () => {
       void handleResetConversation();
     });
@@ -409,6 +492,7 @@
   }
 
   async function init() {
+    applyVisualPreferences(state.config.theme, state.config.bubble_size);
     bindEvents();
 
     if (!invoke) {
