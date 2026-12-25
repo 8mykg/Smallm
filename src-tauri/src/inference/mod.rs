@@ -10,8 +10,17 @@ use crate::validator::{
 };
 use dummy::DummyBackend;
 use local::LocalBackend;
+use serde::Serialize;
 use std::future::Future;
 use std::path::PathBuf;
+
+/// フロントエンドへ通知する推論進行ステージ
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InferenceStage {
+    LoadingModel,
+    Thinking,
+}
 
 /// 推論バックエンドへの入力リクエスト
 #[derive(Debug, Clone)]
@@ -60,10 +69,23 @@ impl InferenceManager {
     }
 
     /// 現在のモードに応じて推論を実行し、出力制約バリデーションを通して返す
-    pub async fn infer_turn(&self, req: &InferenceRequest) -> Result<TurnInferenceOutcome, String> {
+    pub async fn infer_turn<F>(
+        &self,
+        req: &InferenceRequest,
+        on_stage: F,
+    ) -> Result<TurnInferenceOutcome, String>
+    where
+        F: Fn(InferenceStage) + Send + Sync,
+    {
         let (mode, raw_output) = match req.config.mode {
-            InferenceMode::Dummy => (self.dummy.mode(), self.dummy.generate(req).await?),
-            InferenceMode::Local => (self.local.mode(), self.local.generate(req).await?),
+            InferenceMode::Dummy => {
+                on_stage(InferenceStage::Thinking);
+                (self.dummy.mode(), self.dummy.generate(req).await?)
+            }
+            InferenceMode::Local => (
+                self.local.mode(),
+                self.local.generate_with_stage(req, &on_stage).await?,
+            ),
         };
 
         let options = ValidationOptions {

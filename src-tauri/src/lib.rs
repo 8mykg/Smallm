@@ -52,6 +52,7 @@ pub fn run() {
             commands::update_settings,
             commands::update_ui_preferences,
             commands::pick_local_file,
+            commands::open_data_folder,
         ])
         .build(tauri::generate_context!())
         .expect("Smallm のアプリケーション構築に失敗しました");

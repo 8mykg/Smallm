@@ -2,11 +2,13 @@ use crate::config::{
     normalize_optional_path, AppConfig, BubbleSize, InferenceMode, StoragePaths, ThemeMode,
 };
 use crate::conversation::{ChatMessage, ConversationStore};
-use crate::inference::{InferenceManager, InferenceRequest};
+use crate::inference::{InferenceManager, InferenceRequest, InferenceStage};
 use crate::prompt::build_chat_messages;
 use serde::{Deserialize, Serialize};
+use std::fs;
+use std::process::Command;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// アプリ全体で共有する状態
@@ -80,9 +82,15 @@ pub fn get_app_state(state: State<'_, AppState>) -> Result<AppStatePayload, Stri
     })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct InferenceStageEventPayload {
+    pub stage: InferenceStage,
+}
+
 #[tauri::command]
 pub async fn send_user_turn(
     messages: Vec<String>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<TurnResponsePayload, String> {
     let config = state
@@ -119,7 +127,13 @@ pub async fn send_user_turn(
         config,
     };
 
-    let outcome = state.inference.infer_turn(&request).await?;
+    let app_for_stage = app.clone();
+    let outcome = state
+        .inference
+        .infer_turn(&request, move |stage| {
+            let _ = app_for_stage.emit("inference-stage", InferenceStageEventPayload { stage });
+        })
+        .await?;
 
     // 3. 推論中に会話リセットが押されていなければ、AI応答を履歴に反映・保存する
     let current_gen = *state
@@ -277,4 +291,44 @@ pub async fn pick_local_file(
 
     rx.await
         .map_err(|_| "ファイル選択ダイアログの結果取得に失敗しました".to_string())
+}
+
+/// OS標準ユーザーデータ領域の固定サブフォルダ（models / bin / data）を OS のファイラーで開く
+/// 外部通信なし・固定パス限定のため安全にローカル配置の導線を提供できる
+#[tauri::command]
+pub fn open_data_folder(kind: String, state: State<'_, AppState>) -> Result<(), String> {
+    let target = match kind.as_str() {
+        "models" => &state.storage.models_dir,
+        "bin" => &state.storage.bin_dir,
+        "data" => &state.storage.data_dir,
+        _ => return Err("開けるフォルダ種別は models / bin / data のみです".to_string()),
+    };
+
+    fs::create_dir_all(target)
+        .map_err(|e| format!("フォルダの準備に失敗しました ({}): {e}", target.display()))?;
+
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg(target);
+        c
+    };
+
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("explorer");
+        c.arg(target);
+        c
+    };
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(target);
+        c
+    };
+
+    cmd.spawn()
+        .map_err(|e| format!("フォルダを開けませんでした ({}): {e}", target.display()))?;
+    Ok(())
 }

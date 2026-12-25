@@ -8,6 +8,7 @@
   const MAX_BUBBLE_DELAY_MS = 1150;
 
   const invoke = window.__TAURI__?.core?.invoke;
+  const listenEvent = window.__TAURI__?.event?.listen;
   const darkMediaQuery = window.matchMedia
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : null;
@@ -32,9 +33,12 @@
     modelPathInput: document.getElementById("model-path-input"),
     serverPathInput: document.getElementById("server-path-input"),
     pickModelBtn: document.getElementById("pick-model-btn"),
+    openModelsDirBtn: document.getElementById("open-models-dir-btn"),
     pickServerBtn: document.getElementById("pick-server-btn"),
+    openBinDirBtn: document.getElementById("open-bin-dir-btn"),
     serverStatusText: document.getElementById("server-status-text"),
     dataDirText: document.getElementById("data-dir-text"),
+    openDataDirBtn: document.getElementById("open-data-dir-btn"),
     noticeBanner: document.getElementById("notice-banner"),
     noticeText: document.getElementById("notice-text"),
     noticeCloseBtn: document.getElementById("notice-close-btn"),
@@ -42,6 +46,8 @@
     emptyState: document.getElementById("empty-state"),
     chatList: document.getElementById("chat-list"),
     typingRow: document.getElementById("typing-row"),
+    typingBubble: document.getElementById("typing-bubble"),
+    typingLabel: document.getElementById("typing-label"),
     debounceHint: document.getElementById("debounce-hint"),
     chatForm: document.getElementById("chat-form"),
     messageInput: document.getElementById("message-input"),
@@ -112,7 +118,16 @@
     el.emptyState.hidden = el.chatList.childElementCount > 0;
   }
 
-  function setTypingVisible(visible) {
+  function setTypingStage(stage) {
+    const isLoading = stage === "loading_model";
+    el.typingLabel.textContent = isLoading ? "モデル読み込み中" : "入力中";
+    el.typingBubble.classList.toggle("is-loading", isLoading);
+  }
+
+  function setTypingVisible(visible, stage = "thinking") {
+    if (visible) {
+      setTypingStage(stage);
+    }
     el.typingRow.hidden = !visible;
     if (visible) {
       scrollToBottom();
@@ -409,6 +424,17 @@
     }
   }
 
+  async function handleOpenDataFolder(kind) {
+    if (!invoke) {
+      return;
+    }
+    try {
+      await invoke("open_data_folder", { kind });
+    } catch (err) {
+      showNotice(`フォルダを開けませんでした: ${err}`);
+    }
+  }
+
   function bindEvents() {
     el.chatForm.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -484,8 +510,20 @@
       void handlePickFile("model", el.modelPathInput);
     });
 
+    el.openModelsDirBtn.addEventListener("click", () => {
+      void handleOpenDataFolder("models");
+    });
+
     el.pickServerBtn.addEventListener("click", () => {
       void handlePickFile("server", el.serverPathInput);
+    });
+
+    el.openBinDirBtn.addEventListener("click", () => {
+      void handleOpenDataFolder("bin");
+    });
+
+    el.openDataDirBtn.addEventListener("click", () => {
+      void handleOpenDataFolder("data");
     });
 
     el.noticeCloseBtn.addEventListener("click", hideNotice);
@@ -501,6 +539,15 @@
     }
 
     try {
+      if (listenEvent) {
+        await listenEvent("inference-stage", (event) => {
+          const stage = event?.payload?.stage;
+          if (state.isProcessingTurn && (stage === "loading_model" || stage === "thinking")) {
+            setTypingVisible(true, stage);
+          }
+        });
+      }
+
       const payload = await invoke("get_app_state");
       applyAppState(payload);
       renderFullHistory(payload.messages);

@@ -385,12 +385,35 @@ body {
   flex: 1;
 }
 
+.data-dir-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .muted-path {
   font-size: 10.5px;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
 }
 
 .settings-buttons {
@@ -598,6 +621,11 @@ body {
   padding: 7px 12px;
   color: var(--text-sub);
   font-size: 12px;
+}
+
+.typing-bubble.is-loading {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .typing-dots {

@@ -118,6 +118,7 @@
                   spellcheck="false"
                 />
                 <button id="pick-model-btn" class="secondary-btn" type="button">選択…</button>
+                <button id="open-models-dir-btn" class="secondary-btn" type="button" title="modelsフォルダを開く">フォルダ</button>
               </div>
             </div>
 
@@ -132,6 +133,7 @@
                   spellcheck="false"
                 />
                 <button id="pick-server-btn" class="secondary-btn" type="button">選択…</button>
+                <button id="open-bin-dir-btn" class="secondary-btn" type="button" title="binフォルダを開く">フォルダ</button>
               </div>
             </div>
           </div>
@@ -140,7 +142,10 @@
         <div class="settings-footer">
           <div class="data-dir-info">
             <span id="server-status-text">推論プロセス: 停止中</span>
-            <span id="data-dir-text" class="muted-path"></span>
+            <div class="data-dir-row">
+              <span id="data-dir-text" class="muted-path"></span>
+              <button id="open-data-dir-btn" class="link-btn" type="button">開く</button>
+            </div>
           </div>
           <div class="settings-buttons">
             <button id="settings-close-btn" class="secondary-btn" type="button">閉じる</button>
@@ -168,11 +173,11 @@
 
         <div id="chat-list" class="chat-list"></div>
 
-        <!-- 「入力中…」インジケータ -->
+        <!-- 「入力中… / モデル読み込み中…」インジケータ -->
         <div id="typing-row" class="message-group assistant typing-group" hidden>
           <div class="bubble-stack">
-            <div class="bubble assistant typing-bubble">
-              <span class="typing-label">入力中</span>
+            <div id="typing-bubble" class="bubble assistant typing-bubble">
+              <span id="typing-label" class="typing-label">入力中</span>
               <span class="typing-dots" aria-hidden="true">
                 <span></span><span></span><span></span>
               </span>
